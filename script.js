@@ -16,6 +16,7 @@
   const worksheet = document.getElementById('worksheet');
 
   const STORAGE_KEY = 'kanjiTestGenerator.selectedKanji';
+  const QUESTIONS_KEY = 'kanjiTestGenerator.lastQuestions';
 
   const selected = new Set();
   let currentGrade = 'all';
@@ -316,18 +317,20 @@
     return a;
   }
 
+  function toQuestion(entry, w) {
+    return {
+      kanji: entry.kanji,
+      grade: entry.grade,
+      reading: w.reading,
+      answer: w.answer,
+    };
+  }
+
   function buildQuestions() {
     const entries = KANJI_DATA.filter(entry => selected.has(entry.kanji));
     let pool = [];
     entries.forEach(entry => {
-      entry.words.forEach(w => {
-        pool.push({
-          kanji: entry.kanji,
-          grade: entry.grade,
-          reading: w.reading,
-          answer: w.answer,
-        });
-      });
+      entry.words.forEach(w => pool.push(toQuestion(entry, w)));
     });
 
     pool = shuffle(pool);
@@ -337,7 +340,36 @@
     return pool.slice(0, count);
   }
 
-  function renderWorksheet(questions) {
+  // 漢字と答えの組だけを保存し、復元時にdata.jsから引き直す(読みの修正などを反映するため)
+  function saveQuestions(questions) {
+    try {
+      const pairs = questions.map(q => ({ kanji: q.kanji, answer: q.answer }));
+      localStorage.setItem(QUESTIONS_KEY, JSON.stringify(pairs));
+    } catch (e) {
+      // 保存できない場合は諦める
+    }
+  }
+
+  function loadQuestions() {
+    try {
+      const raw = localStorage.getItem(QUESTIONS_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      const questions = [];
+      arr.forEach(pair => {
+        const entry = KANJI_DATA.find(e => e.kanji === pair.kanji);
+        const word = entry && entry.words.find(w => w.answer === pair.answer);
+        // data.jsから消えた語は飛ばす
+        if (word) questions.push(toQuestion(entry, word));
+      });
+      return questions;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function renderWorksheet(questions, { scroll = true } = {}) {
     const showGrade = document.getElementById('showFuriGrade').checked;
 
     if (questions.length === 0) {
@@ -355,7 +387,7 @@
     `).join('');
 
     const answerHtml = questions.map((q, i) => `
-      <div><span class="answer-number">${i + 1}.</span><span class="reading">${q.reading}</span><strong>${q.answer}</strong><span class="answer-kanji" data-kanji="${q.kanji}" title="クリックで出題対象から外す/戻す">${q.kanji}</span></div>
+      <div><span class="answer-number">${i + 1}.</span><span class="reading">${q.reading}</span><strong>${q.answer}</strong><span class="answer-kanji${selected.has(q.kanji) ? '' : ' deselected'}" data-kanji="${q.kanji}" title="クリックで出題対象から外す/戻す">${q.kanji}</span></div>
     `).join('');
 
     worksheet.innerHTML = `
@@ -377,7 +409,7 @@
       </div>
     `;
     worksheet.classList.add('has-content');
-    worksheet.scrollIntoView({ behavior: 'smooth' });
+    if (scroll) worksheet.scrollIntoView({ behavior: 'smooth' });
   }
 
   worksheet.addEventListener('click', (e) => {
@@ -411,6 +443,7 @@
 
   generateBtn.addEventListener('click', () => {
     const questions = buildQuestions();
+    saveQuestions(questions);
     renderWorksheet(questions);
   });
 
@@ -425,4 +458,7 @@
   loadSelection();
   renderPicker();
   refreshSelectionUI();
+
+  const savedQuestions = loadQuestions();
+  if (savedQuestions.length > 0) renderWorksheet(savedQuestions, { scroll: false });
 })();

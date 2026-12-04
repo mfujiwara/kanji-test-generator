@@ -11,6 +11,8 @@
 - 印刷用CSS(`@media print`)で操作パネル(`.no-print`)を隠し、解答一覧は `page-break-before` で別ページにしている
 - 各問題に罫線付きの書き込みボックス(answer-box)は無い。紙に自由に書く前提なので、読み仮名と余白だけを印刷する(ユーザーの明示的な要望。「解答欄」という言葉が指すものが曖昧だったので、削除対象を確認してから対応した)
 - 解答一覧の各漢字タグ(`.answer-kanji`)は元々クリックで個別に出題対象Set(`selected`)からの除外/復帰をトグルできた。2026-09-06、その並びに一括操作トグル(`.answer-bulk-toolbar`、`data-bulk-action="select-all"|"deselect-all"`)を追加し、今回のテストに出た漢字だけをまとめて除外/復元できるようにした。実装は`worksheet`のクリックイベント委譲に相乗り(worksheetは`innerHTML`で毎回まるごと再生成されるため、ボタン個別にリスナーを貼らず親要素で委譲する既存パターンに合わせた)。対象漢字の集合はDOM上の`.answer-kanji`から`data-kanji`を都度読み取って求めており、別途状態を持たない
+- localStorageの保存は2キー。`kanjiTestGenerator.selectedKanji`(選択中の漢字)と`kanjiTestGenerator.lastQuestions`(最後に作ったテスト、2026-12-04追加)。後者は「テストを作成する」押下時に`{kanji, answer}`の配列で保存し、起動時に`data.js`から引き直して`renderWorksheet(..., { scroll: false })`で復元する(読み・学年は保存しないので、`data.js`の読み修正は復元時に反映される。`answer`が変わった/消えた語は黙って飛ばす)。0問で作成すると空配列で上書きされ、次回は何も表示しない。`showFuriGrade`・出題数の入力値は保存しておらず、復元時はチェックボックスの現在値(既定オン)で描画する
+- `.answer-kanji`の`deselected`クラスは`renderWorksheet()`の時点で`selected`と突き合わせて付ける。復元したテストの漢字を前回解答一覧で除外していた場合に、その状態を表示するため
 
 ## 出題ロジック
 
